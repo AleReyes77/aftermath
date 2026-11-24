@@ -1,0 +1,18 @@
+{
+  "name": "aftermath",
+  "version": "1.0.0",
+  "description": "Simulador de consecuencias de decisiones: muestra cómo una decisión cambia los futuros que todavía puedes alcanzar.",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server/index.js",
+    "dev": "node --watch --env-file-if-exists=.env server/index.js",
+    "test": "node --test \"test/**/*.test.js\""
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.13.0"
+  }
+}

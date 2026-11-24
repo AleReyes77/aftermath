@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Simulador · Aftermath</title>
+  <meta name="description" content="Espacio de trabajo de Aftermath: simula una decisión y explora sus consecuencias en el tiempo.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/viz.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body class="app">
+  <header class="bar">
+    <button type="button" class="bar__menu" id="libToggle" aria-controls="library" aria-expanded="false">Biblioteca</button>
+    <a class="wordmark" href="/">Aftermath</a>
+    <div class="views" role="tablist" aria-label="Vistas de la simulación" id="views" hidden>
+      <button type="button" role="tab" id="tab-map" data-view="map" aria-selected="true" aria-controls="view-map">Mapa</button>
+      <button type="button" role="tab" id="tab-futures" data-view="futures" aria-selected="false" aria-controls="view-futures" tabindex="-1">Futuros</button>
+      <button type="button" role="tab" id="tab-scenarios" data-view="scenarios" aria-selected="false" aria-controls="view-scenarios" tabindex="-1">Escenarios</button>
+      <button type="button" role="tab" id="tab-assumptions" data-view="assumptions" aria-selected="false" aria-controls="view-assumptions" tabindex="-1">Supuestos</button>
+    </div>
+    <p class="bar__engine" id="engine"><span class="dot"></span><span id="engineText">Conectando</span></p>
+  </header>
+
+  <aside class="library" id="library" aria-label="Simulaciones guardadas">
+    <button type="button" class="cta" id="newSim"><span class="cta__node" aria-hidden="true"></span><span class="cta__path" aria-hidden="true"></span>Nueva simulación</button>
+    <h2 class="library__title">Tus simulaciones</h2>
+    <ol class="library__list" id="libList"></ol>
+    <p class="library__empty muted small" id="libEmpty">Aún no hay simulaciones. Cada decisión que explores quedará guardada aquí.</p>
+  </aside>
+  <div class="scrim" id="scrim" hidden></div>
+
+  <main class="stage" id="stage">
+    <section class="composer" id="composer" aria-labelledby="composerTitle">
+      <form id="composerForm" class="composer__form" autocomplete="off" novalidate>
+        <h1 id="composerTitle" class="composer__title">¿Qué decisión quieres explorar?</h1>
+        <label class="sr-only" for="decision">Describe tu decisión</label>
+        <textarea id="decision" class="composer__input" rows="2" placeholder="¿Qué pasa si…?"></textarea>
+        <div class="composer__examples" role="group" aria-label="Decisiones de ejemplo">
+          <span class="muted">Ejemplos:</span>
+          <button type="button" class="chip" data-example="¿Qué sucede si mi empresa construye todo su producto sobre un único proveedor tecnológico?">Un único proveedor</button>
+          <button type="button" class="chip" data-example="¿Qué pasa si tomo un crédito a cinco años para comprar un auto nuevo?">Crédito a cinco años</button>
+          <button type="button" class="chip" data-example="¿Qué pasa si eliminamos la revisión de calidad antes de cada entrega para ahorrar tiempo?">Eliminar una revisión</button>
+          <button type="button" class="chip" data-example="¿Qué pasa si acepto un puesto muy especializado en una industria que no conozco?">Un puesto muy especializado</button>
+        </div>
+
+        <p class="scenario-sentence composer__sentence" data-sentence></p>
+
+        <button type="button" class="link-btn" id="moreToggle" aria-expanded="false" aria-controls="more">Agregar contexto y restricciones</button>
+        <div class="composer__more" id="more" hidden>
+          <label class="field-line"><span>Contexto</span><input type="text" id="context" maxlength="400" placeholder="Ej. empresa de 12 personas con un producto en crecimiento"></label>
+          <label class="field-line"><span>Restricciones</span><input type="text" id="constraints" maxlength="400" placeholder="Ej. no podemos detener el producto más de una semana"></label>
+        </div>
+
+        <div class="composer__actions">
+          <p class="composer__note muted small" id="engineNote"></p>
+          <button type="submit" class="cta"><span class="cta__node" aria-hidden="true"></span><span class="cta__path" aria-hidden="true"></span>Simular decisión</button>
+        </div>
+        <p class="composer__error" id="composerError" role="alert"></p>
+      </form>
+    </section>
+
+    <section class="progress" id="progress" hidden aria-live="polite">
+      <div class="progress__origin" aria-hidden="true"><span></span></div>
+      <p class="progress__decision" id="progressDecision"></p>
+      <p class="progress__stage" id="progressStage"></p>
+      <dl class="progress__counts" id="progressCounts"></dl>
+      <p class="muted small" id="progressTime"></p>
+      <button type="button" class="ghost-btn" id="cancelSim">Cancelar</button>
+    </section>
+
+    <section class="workspace" id="workspace" hidden>
+      <header class="overview">
+        <div class="overview__main">
+          <p class="mono tag" id="ovSource"></p>
+          <h1 class="overview__title" id="ovTitle"></h1>
+          <p class="overview__summary" id="ovSummary"></p>
+        </div>
+        <div class="overview__side">
+          <p class="overview__facts" id="ovFacts" aria-live="polite"></p>
+          <p class="scenario-sentence overview__sentence" data-sentence></p>
+          <div class="overview__actions">
+            <button type="button" class="ghost-btn" id="copyLink">Copiar enlace</button>
+            <button type="button" class="ghost-btn" id="exportJson">Exportar JSON</button>
+          </div>
+        </div>
+      </header>
+
+      <div class="view view--map" id="view-map" data-view="map" role="tabpanel" aria-labelledby="tab-map">
+        <div class="graph-wrap" id="graphWrap"><svg class="graph" id="graph" role="group" aria-label="Mapa de consecuencias"></svg></div>
+        <div class="map-key">
+          <ul class="legend" aria-label="Tipos de punto">
+            <li><svg viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" class="lg-cons"/></svg>Consecuencia</li>
+            <li><svg viewBox="0 0 14 14"><rect x="2" y="2" width="10" height="10" class="lg-dep"/></svg>Dependencia</li>
+            <li><svg viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" class="lg-opp"/></svg>Oportunidad</li>
+            <li><svg viewBox="0 0 14 14"><path d="M7 1 13 7 7 13 1 7Z" class="lg-risk"/></svg>Riesgo</li>
+            <li><svg viewBox="0 0 14 14"><path d="M7 1 13 7 7 13 1 7Z" class="lg-irr"/><path d="M3 11 11 3" class="lg-irr-bar"/></svg>Irreversible</li>
+          </ul>
+          <p class="muted small">Selecciona un punto para ver por qué ocurre.</p>
+        </div>
+        <aside class="inspector" id="inspector" aria-label="Detalle del punto seleccionado" inert>
+          <div id="inspectorBody"></div>
+        </aside>
+      </div>
+
+      <div class="view view--futures" id="view-futures" data-view="futures" role="tabpanel" aria-labelledby="tab-futures" hidden>
+        <div class="futures__side">
+          <p class="futures__sentence" id="futSentence" aria-live="polite"></p>
+          <dl class="legend-lines" id="futLegend"></dl>
+          <label class="switch"><input type="checkbox" id="valveToggle"><span class="switch__track" aria-hidden="true"></span><span>Construir válvulas de escape hoy</span></label>
+          <ol class="valves" id="valveList"></ol>
+          <div class="curve-block">
+            <h3>Costo de cambiar de opinión</h3>
+            <p class="muted small" id="curveNote"></p>
+            <svg class="curve" id="curve" role="img" aria-label="Costo de revertir la decisión a lo largo del tiempo"></svg>
+          </div>
+        </div>
+        <div class="futures__field"><svg id="field" role="img" aria-label="Campo de futuros posibles"></svg></div>
+      </div>
+
+      <div class="view view--scenarios" id="view-scenarios" data-view="scenarios" role="tabpanel" aria-labelledby="tab-scenarios" hidden>
+        <p class="scenarios__hint muted small">El grosor de cada corriente es el costo de revertir. Elige dos para compararlas.</p>
+        <div class="delta-wrap"><svg class="delta" id="delta" role="group" aria-label="Escenarios divergentes"></svg></div>
+        <div class="compare" id="compare" aria-live="polite"></div>
+      </div>
+
+      <div class="view view--assumptions" id="view-assumptions" data-view="assumptions" role="tabpanel" aria-labelledby="tab-assumptions" hidden>
+        <p class="assumptions__intro">Esta decisión se sostiene sobre estos supuestos. Los más frágiles son los que conviene vigilar primero.</p>
+        <ol class="assumptions" id="assumptions"></ol>
+      </div>
+    </section>
+  </main>
+
+  <footer class="timedock" id="timedock" aria-label="Control de tiempo" hidden></footer>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/app/app.js"></script>
+</body>
+</html>

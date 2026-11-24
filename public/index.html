@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aftermath · Simulador de consecuencias</title>
+  <meta name="description" content="Explora las consecuencias de tus decisiones antes de que se vuelvan tu realidad: qué opciones cierran, cuándo se vuelve caro cambiar de rumbo y cómo conservar tu libertad futura.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/viz.css">
+  <link rel="stylesheet" href="css/landing.css">
+</head>
+<body class="landing">
+  <a class="skip" href="#decision">Ir al simulador</a>
+
+  <header class="nav">
+    <a class="wordmark" href="/">Aftermath</a>
+    <nav aria-label="Secciones">
+      <a href="#decision">Decisión</a>
+      <a href="#futuros">Futuros</a>
+      <a href="#sistema">Sistema</a>
+      <a href="/app" class="nav__app">Abrir el simulador</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="arrival" id="arrival">
+      <canvas class="arrival__field" id="heroField" aria-hidden="true"></canvas>
+      <div class="arrival__meta mono" aria-hidden="true">
+        <span id="heroCount">1 decisión</span>
+        <span id="heroState">futuros en expansión</span>
+      </div>
+      <div class="arrival__copy">
+        <h1 class="display"><span class="line">Cada decisión cambia</span><span class="line indent">lo que sigue siendo posible<span class="hero-dot" id="heroDot" aria-hidden="true"></span><span class="sr-only">.</span></span></h1>
+        <p class="arrival__lede">Explora las consecuencias de tus decisiones antes de que se vuelvan tu realidad.</p>
+        <div class="arrival__cta">
+          <a class="cta" href="#decision"><span class="cta__node" aria-hidden="true"></span><span class="cta__path" aria-hidden="true"></span>Simular una decisión</a>
+          <a class="cta cta--quiet" href="#sistema"><span class="cta__node" aria-hidden="true"></span><span class="cta__path" aria-hidden="true"></span>Explorar el sistema</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="decision" id="decision" aria-labelledby="decisionTitle">
+      <div class="decision__thesis">
+        <p class="serif-statement">Toda decisión crea un futuro.<br><span>No todos los futuros te dejan opciones.</span></p>
+      </div>
+      <form class="decision__form" id="decisionForm" autocomplete="off" novalidate>
+        <h2 id="decisionTitle" class="sr-only">Describe tu decisión</h2>
+        <label class="mono tag" for="decisionInput">Tu decisión, en tus palabras</label>
+        <textarea id="decisionInput" class="decision__input" rows="2" placeholder="¿Qué pasa si…?"></textarea>
+        <p class="scenario-sentence decision__sentence" id="sentence"></p>
+        <div class="decision__actions">
+          <a class="link-btn" href="/app">Ver tus simulaciones guardadas</a>
+          <button type="submit" class="cta"><span class="cta__node" aria-hidden="true"></span><span class="cta__path" aria-hidden="true"></span>Simular decisión</button>
+        </div>
+        <p class="decision__error" id="decisionError" role="alert"></p>
+      </form>
+    </section>
+
+    <section class="futures" id="futuros" aria-labelledby="futuresTitle">
+      <div class="futures__intro">
+        <h2 class="section-title" id="futuresTitle">Lo que una decisión cierra</h2>
+        <p class="futures__lede">Ejemplo: una empresa construye todo su producto sobre un único proveedor. Cada línea es algo que hoy todavía podría decidir hacer. Mueve el tiempo.</p>
+        <p class="futures__sentence" id="exSentence" aria-live="polite"></p>
+        <div class="ex-time">
+          <input type="range" id="exTime" min="0" max="5" step="0.01" value="0" aria-label="Momento en el tiempo del ejemplo">
+          <ol class="ex-time__ticks" aria-hidden="true"><li>Hoy</li><li>30 días</li><li>90 días</li><li>1 año</li><li>3 años</li><li>5 años</li></ol>
+        </div>
+        <p class="muted small" id="exNote"></p>
+      </div>
+      <div class="futures__field"><svg id="exField" role="img" aria-label="Campo de futuros del ejemplo"></svg></div>
+    </section>
+
+    <section class="system" id="sistema" aria-labelledby="systemTitle">
+      <h2 class="section-title" id="systemTitle">Cómo piensa el sistema</h2>
+      <p class="system__lede">Aftermath no adivina qué va a pasar. Descompone tu decisión en su estructura causal y mide algo que ninguna hoja de cálculo muestra: cuánta libertad futura te cuesta comprometerte.</p>
+      <dl class="system__terms">
+        <div><dt>Mapa de consecuencias</dt><dd>Efectos directos, de segundo y de tercer orden, ubicados en el momento en que aparecen: hoy, 30 días, 90 días, un año, tres y cinco.</dd></div>
+        <div><dt>Costo de revertir</dt><dd>Cuánto costaría deshacer la decisión en cada momento, medido en la unidad que tiene sentido para ti: semanas de trabajo, meses de ingreso o dinero.</dd></div>
+        <div><dt>Punto de no retorno</dt><dd>El momento en que revertir cuesta más de lo que puedes absorber. Desde ahí, cambiar de dirección deja de ser una opción práctica.</dd></div>
+        <div><dt>Futuros al alcance</dt><dd>Las decisiones que todavía podrías tomar después, y cuándo se encarecen o se cierran por haber elegido este camino.</dd></div>
+        <div><dt>Escenarios</dt><dd>Cinco futuros desde el mismo punto: que todo salga bien, tres choques externos de severidad creciente y una corrección deliberada.</dd></div>
+        <div><dt>Válvulas de escape</dt><dd>Acciones concretas que puedes hacer hoy para conservar opciones sin renunciar a la decisión.</dd></div>
+      </dl>
+    </section>
+
+    <footer class="coda">
+      <p class="serif-statement">No se trata de elegir la mejor decisión.<br><span>Se trata de saber qué puertas cierra.</span></p>
+      <a class="cta" href="/app"><span class="cta__node" aria-hidden="true"></span><span class="cta__path" aria-hidden="true"></span>Abrir el simulador</a>
+      <p class="muted small coda__note">Aftermath modela estructuras, no predice el futuro. Las cifras son relativas y sirven para comparar caminos.</p>
+    </footer>
+  </main>
+
+  <script type="module" src="js/landing/hero.js"></script>
+  <script type="module" src="js/landing/landing.js"></script>
+</body>
+</html>
