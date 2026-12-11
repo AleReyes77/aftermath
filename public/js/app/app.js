@@ -252,8 +252,46 @@ function renderOverview() {
   const r = state.record, s = r.structure;
   const date = new Date(r.createdAt).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' });
   $('#ovSource').textContent = r.source === 'ia' ? `Simulación con IA, ${date}` : `Modelo estructural local: ${r.model}, ${date}`;
-  $('#ovTitle').textContent = s.decision || s.title;
+  $('#ovTitle').textContent = s.title || s.decision;
+  $('#ovDecision').textContent = s.decision || s.title;
   $('#ovSummary').textContent = s.summary;
+  const n = state.sim.options.length;
+  $('#ovCount').textContent = `${n} ${n === 1 ? 'futuro trazado' : 'futuros trazados'}`;
+}
+
+// Tramos del panel de resumen: qué aparece a corto, medio y largo plazo
+const BANDS = [
+  { name: 'Corto plazo', when: 'hoy a 90 días', from: 0, to: 2 },
+  { name: 'Medio plazo', when: '1 año', from: 3, to: 3 },
+  { name: 'Largo plazo', when: '3 a 5 años', from: 4, to: 5 }
+];
+const WEIGHT = { irreversible: 0, risk: 1, dependency: 2, consequence: 3, opportunity: 4 };
+
+function renderSummary(snap) {
+  const { sim, t } = state;
+  const kept = snap.open + snap.costly;
+  const pct = snap.total ? Math.round((kept / snap.total) * 100) : 0;
+  $('#ovMeter').innerHTML = `<div class="meter__row"><span>Futuros al alcance</span><strong>${kept} de ${snap.total}</strong></div>
+    <div class="meter__bar" role="img" aria-label="${pct} por ciento de los futuros siguen al alcance"><i style="width:${pct}%"></i></div>`;
+  $('#ovHorizons').innerHTML = BANDS.map(b => {
+    const out = b.from > sim.params.horizon;
+    const ns = sim.nodes.filter(n => n.id !== 'o' && n.h >= b.from && n.h <= b.to).sort((a, c) => (WEIGHT[a.type] ?? 5) - (WEIGHT[c.type] ?? 5));
+    const names = ns.slice(0, 2).map(n => esc(n.label)).join(', ');
+    const more = ns.length > 2 ? ` y ${ns.length - 2} más` : '';
+    const text = out ? 'Fuera de tu horizonte.' : ns.length ? `${names}${more}.` : 'Sin consecuencias en este tramo.';
+    return `<li class="${!out && t >= b.from - 0.001 ? 'is-reached' : ''}">
+      <span class="horizons__icon" aria-hidden="true"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 5v3.2l2.2 1.4"/></svg></span>
+      <div><strong>${b.name} <span>(${b.when})</span></strong><p>${text}</p></div></li>`;
+  }).join('');
+  $('#ovMetricsTitle').textContent = t <= 0.02 ? 'Métricas de hoy' : `Métricas a ${timeLabel(t)}`;
+  const rows = [
+    ['Consecuencias activas', snap.consequences, ''],
+    ['Riesgos críticos', snap.critical, snap.critical ? 'red' : 'green'],
+    ['Puntos irreversibles', snap.locked, snap.locked ? 'red' : 'green'],
+    ['Futuros cerrados', snap.lost, snap.lost ? 'red' : 'green'],
+    ['Costo de revertir', `${fmt(snap.cost)} ${esc(sim.unit)}`, snap.cost > sim.budget ? 'red' : 'amber']
+  ];
+  $('#ovMetrics').innerHTML = rows.map(([k, v, c]) => `<div><dt>${k}</dt><dd class="${c}">${v}</dd></div>`).join('');
 }
 
 function renderFacts() {
@@ -266,6 +304,7 @@ function renderFacts() {
       ? `<span class="red">Ya pasaste el punto de no retorno (${timeLabel(sim.noReturnT)}).</span>`
       : `El punto de no retorno llega a ${timeLabel(sim.noReturnT)}.`;
   $('#ovFacts').innerHTML = `${when} siguen al alcance <strong>${snap.open + snap.costly} de ${snap.total}</strong> futuros y revertir costaría <strong>${fmt(snap.cost)} ${esc(sim.unit)}</strong>. ${ret}`;
+  renderSummary(snap);
 }
 
 function renderFuturesText(c) {
@@ -300,7 +339,7 @@ function renderAssumptions() {
 
 /* ---------- inspector ---------- */
 function inspectorCover() {
-  return state.selected && !narrow() ? $('#inspector').offsetWidth : 0;
+  return state.selected && !narrow() && window.innerWidth <= 1100 ? $('#inspector').offsetWidth : 0;
 }
 
 function select(id, silent) {
@@ -416,6 +455,7 @@ async function refreshLibrary() {
 function renderLibrary() {
   const list = $('#libList');
   $('#libEmpty').hidden = state.library.length > 0;
+  $('#libCount').textContent = state.library.length || '';
   list.innerHTML = state.library.map(r => {
     const date = new Date(r.updatedAt).toLocaleDateString('es', { day: 'numeric', month: 'short' });
     const current = state.record?.id === r.id;
@@ -449,6 +489,11 @@ function openLibrary() { $('#library').classList.add('is-open'); $('#scrim').hid
 function closeLibrary() { $('#library').classList.remove('is-open'); $('#scrim').hidden = true; $('#libToggle').setAttribute('aria-expanded', 'false'); }
 $('#libToggle').addEventListener('click', () => ($('#library').classList.contains('is-open') ? closeLibrary() : openLibrary()));
 $('#scrim').addEventListener('click', closeLibrary);
+$('#libClose').addEventListener('click', closeLibrary);
+
+$('#zoomIn').addEventListener('click', () => graph.zoom(1.2));
+$('#zoomOut').addEventListener('click', () => graph.zoom(1 / 1.2));
+$('#zoomFit').addEventListener('click', () => graph.zoom(0));
 
 /* ---------- acciones ---------- */
 let toastTimer;

@@ -7,7 +7,7 @@ export function createTimeDock(root, { onChange }) {
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>
     </button>
     <div class="timedock__rail">
-      <input type="range" min="0" max="5" step="0.01" value="0" aria-label="Momento en el tiempo">
+      <input type="range" class="time-range" min="0" max="5" step="0.01" value="0" aria-label="Momento en el tiempo">
       <span class="timedock__ret" hidden><span>no retorno</span></span>
       <ol class="timedock__ticks" aria-hidden="true"></ol>
     </div>
