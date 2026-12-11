@@ -37,9 +37,11 @@ const range = $('#exTime');
 
 function paint() {
   const c = field.update({ sim, state });
-  const when = state.t <= 0.02 ? 'Hoy' : `A ${timeLabel(state.t)}`;
-  $('#exSentence').innerHTML = `${when}, <em>${c.open + c.costly}</em> de ${sim.options.length} futuros siguen al alcance. ${c.lost ? `${c.lost} ya se cerraron.` : ''}`;
-  $('#exNote').textContent = `Revertir la decisión costaría ${fmt(sim.costAt(state.t))} ${sim.unit}.` + (sim.noReturnT != null && state.t >= sim.noReturnT ? ' Ya pasó el punto de no retorno.' : '');
+  const when = state.t <= 0.02 ? 'Hoy' : `A <em>${timeLabel(state.t)}</em>`;
+  $('#exSentence').innerHTML = `${when}, <em>${c.open + c.costly} de ${sim.options.length}</em> futuros siguen al alcance. ${c.lost ? `<span class="lost">${c.lost} ya se ${c.lost === 1 ? 'cerró' : 'cerraron'}.</span>` : ''}`;
+  const crossed = sim.noReturnT != null && state.t >= sim.noReturnT;
+  $('#exNote').textContent = `Revertir la decisión costaría ${fmt(sim.costAt(state.t))} ${sim.unit}.` + (crossed ? ' Ya pasó el punto de no retorno.' : '');
+  $('#exBadge').hidden = !crossed;
   range.style.setProperty('--p', (state.t / 5) * 100 + '%');
   range.setAttribute('aria-valuetext', timeLabel(state.t));
 }
