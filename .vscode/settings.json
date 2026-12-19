@@ -1,0 +1,8 @@
+{
+  // Go Live sirve la carpeta public/: abre la portada directamente y el simulador
+  // funciona sin servidor (modelos locales, simulaciones guardadas en el navegador).
+  "liveServer.settings.root": "/public",
+  // Puerto fijo: el navegador guarda las simulaciones por puerto; con uno distinto
+  // cada vez, «Tus simulaciones» aparecería vacía al volver a abrir Go Live.
+  "liveServer.settings.port": 5520
+}

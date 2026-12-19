@@ -27,15 +27,22 @@ function shapeFor(type, r) {
 }
 
 export function createGraph({ wrap, svg, onSelect, onToggle, narrowWidth = 920 }) {
-  const G = { nodes: {}, edges: [], xlinks: [], L: null, traceKey: '', pan: 0 };
+  const G = { nodes: {}, edges: [], xlinks: [], L: null, traceKey: '', pan: 0, z: 1 };
+
+  // El zoom agranda el dibujo dentro de su marco, que se desplaza
+  function applyZoom() {
+    if (!G.L) return;
+    svg.style.width = G.L.W * G.z + 'px';
+    svg.style.height = G.L.H * G.z + 'px';
+  }
 
   function layout(sim) {
     const narrow = window.innerWidth <= 860;
     const W = Math.max(wrap.clientWidth, narrow ? narrowWidth : 0);
     const counts = [0, 1, 2, 3, 4, 5].map(h => sim.nodes.filter(n => n.h === h && n.id !== 'o').length);
     const H = Math.max(wrap.clientHeight, 520, Math.max(...counts) * 92 + 140);
-    const left = 70, right = narrow ? 170 : 210;
-    const colX = h => left + 120 + h * ((W - left - right - 120) / 5);
+    const left = 70, right = narrow ? 160 : 170;
+    const colX = h => left + 140 + h * ((W - left - right - 140) / 5);
     const pos = { o: { x: left, y: H / 2 + 10 } };
     for (let h = 0; h <= 5; h++) {
       const col = sim.nodes.filter(n => n.h === h && n.id !== 'o');
@@ -68,8 +75,7 @@ export function createGraph({ wrap, svg, onSelect, onToggle, narrowWidth = 920 }
     const L = layout(sim);
     G.L = L;
     svg.setAttribute('viewBox', `0 0 ${L.W} ${L.H}`);
-    svg.style.width = L.W + 'px';
-    svg.style.height = L.H + 'px';
+    applyZoom();
 
     const defs = el('defs', {}, svg);
     const lg = el('linearGradient', { id: 'nowFade', x1: 0, x2: 1 }, defs);
@@ -124,16 +130,35 @@ export function createGraph({ wrap, svg, onSelect, onToggle, narrowWidth = 920 }
       const isO = n.id === 'o';
       const g = el('g', { class: `node t-${n.type}`, transform: `translate(${P.x},${P.y})`, tabindex: 0, role: 'button', 'data-id': n.id }, nodeLayer);
       const halo = el('circle', { class: 'node-halo', r: 0 }, g);
+      // Tarjeta detrás del nombre: las líneas pasan por debajo y salen por su borde
+      const card = el('rect', { class: 'node-card', rx: isO ? 11 : 8 }, g);
       const ring = el('circle', { class: 'node-ring', r: 14 }, g);
       const shape = el(n.type === 'dependency' ? 'rect' : (n.type === 'risk' || n.type === 'irreversible') ? 'path' : 'circle', { class: 'node-shape' }, g);
       const lock = n.type === 'irreversible' ? el('line', { class: 'lock' }, g) : null;
-      const lines = wrapText(n.label, isO ? 18 : Math.max(14, Math.floor((L.step - 34) / 6.7)));
+      const lines = wrapText(n.label, isO ? 18 : Math.max(12, Math.floor((L.step - 44) / 6.3)));
       const lh = isO ? 21 : 15;
       const x = isO ? -8 : 16;
       const label = el('text', { class: 'node-label', x, y: isO ? -24 - (lines.length - 1) * lh : 4 }, g);
       lines.forEach((ln, i) => { el('tspan', { x, dy: i ? lh : 0 }, label).textContent = ln; });
       const sub = el('text', { class: 'node-sub', x, y: isO ? -24 - (lines.length - 1) * lh - 24 : 19 + (lines.length - 1) * lh }, g);
       sub.textContent = isO ? 'Tu decisión' : '';
+      // El ancho de la tarjeta cabe el nombre y el texto más largo que tendrá debajo
+      const lb = label.getBBox();
+      let subW = 0;
+      const candidates = isO ? ['Tu decisión'] : [`Aparece en ${HORIZONS[n.h].toLowerCase()}`, 'Intensidad latente', 'Intensidad media', 'Intensidad baja', 'Intensidad alta'];
+      candidates.forEach(t => { sub.textContent = t; subW = Math.max(subW, sub.getComputedTextLength() || t.length * 6); });
+      sub.textContent = isO ? 'Tu decisión' : '';
+      const textRight = Math.max(lb.x + (lb.width || n.label.length * 6.7), x + subW);
+      const subY = parseFloat(sub.getAttribute('y'));
+      if (isO) {
+        const top = subY - 20;
+        card.setAttribute('x', -22); card.setAttribute('y', top);
+        card.setAttribute('width', textRight + 16 + 22); card.setAttribute('height', 26 - top);
+      } else {
+        const top = (lb.height ? lb.y : -8) - 8;
+        card.setAttribute('x', -14); card.setAttribute('y', top);
+        card.setAttribute('width', textRight + 11 + 14); card.setAttribute('height', subY + 8 - top);
+      }
       let toggle = null;
       if (n.children.length && !isO) {
         toggle = el('g', { class: 'toggle', transform: 'translate(0,-22)', role: 'button', tabindex: -1, 'aria-label': 'Contraer o expandir rama' }, g);
@@ -264,5 +289,10 @@ export function createGraph({ wrap, svg, onSelect, onToggle, narrowWidth = 920 }
     });
   }
 
-  return { build, update, reveal, markAdded, pos: id => G.L?.pos[id] };
+  function zoom(k) {
+    G.z = k === 0 ? 1 : Math.max(0.5, Math.min(2.5, G.z * k));
+    applyZoom();
+  }
+
+  return { build, update, reveal, markAdded, zoom, pos: id => G.L?.pos[id] };
 }

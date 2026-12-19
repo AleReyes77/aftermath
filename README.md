@@ -39,6 +39,10 @@ Abre http://localhost:5180. La portada está en `/` y el espacio de trabajo en `
 - En el mapa, selecciona un punto para ver por qué ocurre, qué lo provoca y qué desencadena. Con IA activa puedes **explorar consecuencias más profundas** a partir de cualquier punto.
 - Las simulaciones se guardan en la biblioteca y se pueden compartir con su enlace o exportar en JSON.
 
+### Sin servidor (Go Live)
+
+Con **Go Live** en VS Code el simulador también funciona: `.vscode/settings.json` sirve la carpeta `public/` en http://127.0.0.1:5520. Sin el servidor de Node no hay `/api`, así que el navegador usa los modelos estructurales locales y guarda las simulaciones en su propio almacenamiento (`localStorage`), separadas de las de `data/simulations.json`. El motor de IA necesita el servidor (`npm start` o F5 «Abrir en el navegador»).
+
 ### Con y sin motor de IA
 
 - **Con clave**: el motor de IA genera la estructura completa de cualquier decisión, adaptada al contexto y las restricciones que describas. Tarda alrededor de un minuto; el avance se muestra en vivo.
@@ -67,7 +71,7 @@ public/
   app.html      espacio de trabajo
   js/core/      estructura, motor de cálculo, modelos locales y formato (compartidos con el servidor)
   js/viz/       mapa, futuros, curva de reversión, escenarios y control de tiempo
-  js/app/       espacio de trabajo y cliente de la API
+  js/app/       espacio de trabajo, cliente de la API y modo sin servidor (local.js)
   js/landing/   portada y campo animado
 test/           pruebas con node:test
 ```
