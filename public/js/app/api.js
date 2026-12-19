@@ -1,4 +1,5 @@
 // Cliente de la API de Aftermath.
+import { createLocalApi } from './local.js';
 
 async function json(res) {
   const body = await res.json().catch(() => ({}));
@@ -6,7 +7,7 @@ async function json(res) {
   return body;
 }
 
-export const api = {
+const server = {
   status: () => fetch('/api/status').then(json),
   list: () => fetch('/api/simulations').then(json),
   get: id => fetch(`/api/simulations/${encodeURIComponent(id)}`).then(json),
@@ -17,6 +18,20 @@ export const api = {
   simulate: (body, opts) => stream('/api/simulations', body, opts),
   expand: (id, nodeId, opts) => stream(`/api/simulations/${encodeURIComponent(id)}/expand`, { nodeId }, opts)
 };
+
+// Con el servidor de Node (npm start o F5) se usa su API. Sin él, por ejemplo con Go Live,
+// /api no existe y el simulador corre completo en el navegador (local.js).
+let backend;
+function pickBackend() {
+  backend ??= fetch('/api/status')
+    .then(res => (res.ok && (res.headers.get('content-type') || '').includes('application/json') ? server : createLocalApi()))
+    .catch(() => createLocalApi());
+  return backend;
+}
+
+export const api = Object.fromEntries(
+  Object.keys(server).map(name => [name, async (...args) => (await pickBackend())[name](...args)])
+);
 
 // Lee una respuesta en flujo (Server-Sent Events) y entrega cada evento
 async function stream(url, body, { signal, onEvent }) {

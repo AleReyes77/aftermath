@@ -553,10 +553,14 @@ async function init() {
   const eng = $('#engine');
   eng.classList.toggle('is-ai', state.status.ai);
   $('#engineText').textContent = state.status.ai ? 'Motor de IA activo' : 'Modelos locales';
-  eng.title = state.status.ai ? `Modelo: ${state.status.model}` : 'Agrega ANTHROPIC_API_KEY en .env para activar el motor de IA';
+  eng.title = state.status.ai ? `Modelo: ${state.status.model}`
+    : state.status.local ? 'Sin servidor: tus simulaciones se guardan en este navegador'
+    : 'Agrega ANTHROPIC_API_KEY en .env para activar el motor de IA';
   $('#engineNote').textContent = state.status.ai
     ? 'La IA construye el mapa causal completo de tu decisión. Tarda alrededor de un minuto.'
-    : 'El motor de IA no está activo, así que se usará un modelo estructural local, menos específico. Agrega tu clave en el archivo .env para activarlo.';
+    : state.status.local
+      ? 'Estás usando Aftermath sin su servidor (por ejemplo, con Go Live): se usará un modelo estructural local y tus simulaciones se guardan en este navegador. Para usar el motor de IA, ábrelo con F5 «Abrir en el navegador».'
+      : 'El motor de IA no está activo, así que se usará un modelo estructural local, menos específico. Agrega tu clave en el archivo .env para activarlo.';
   await refreshLibrary();
   route();
 }
