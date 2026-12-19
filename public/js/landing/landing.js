@@ -24,7 +24,7 @@ $('#decisionForm').addEventListener('submit', e => {
     return;
   }
   sessionStorage.setItem('aftermath:draft', JSON.stringify({ decision, params, run: true }));
-  location.href = '/app';
+  location.href = 'app.html';
 });
 
 /* Ejemplo: el modelo local de dependencia de un proveedor */
