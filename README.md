@@ -46,6 +46,16 @@ Abre http://localhost:5180. La portada está en `/` y el espacio de trabajo en `
 
 Variables opcionales en `.env`: `AFTERMATH_MODEL`, `AFTERMATH_EFFORT` (`low`, `medium`, `high`, `xhigh`, `max`), `PORT` y `HOST`.
 
+### Abrirlo fuera de tu equipo
+
+Aftermath solo responde en tu propio equipo. Para publicarlo define en `.env`:
+
+- `HOST=0.0.0.0` y `PUBLIC_URL`: la dirección desde la que se abrirá. Cualquier otra se rechaza.
+- `AFTERMATH_PASSWORD`: el navegador la pedirá al entrar. Sin ella no arranca, porque cualquiera gastaría tu clave de IA.
+- `TRUST_PROXY=1`: solo si delante hay un proxy tuyo que anota la dirección del visitante.
+
+Pon siempre HTTPS delante: la contraseña viaja en cada petición.
+
 ## Pruebas
 
 ```
@@ -87,3 +97,8 @@ test/           pruebas con node:test
 ## Alcance
 
 Aftermath modela estructuras, no predice resultados. Las cifras son relativas y sirven para comparar caminos y detectar a tiempo dónde una decisión empieza a cerrar opciones.
+
+## Licencia
+
+Todos los derechos reservados. El código se publica para verse, no para copiarse: lee [LICENSE](LICENSE). Para reportar un fallo de
+seguridad, lee [SECURITY.md](SECURITY.md).

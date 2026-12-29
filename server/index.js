@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createStore } from './store.js';
 import { aiStatus, simulateWithAI, expandWithAI, EngineError } from './ai.js';
 import { normalizeAI, mergeExpansion, fromModel, pickModel } from '../public/js/core/structure.js';
+import { authorized, createLimiter, isLocalHost, knownHost, sameSite, securityHeaders, visitor } from './guard.js';
 import { DEFAULT_PARAMS, RESOURCES, DEPENDENCIES, TOLERANCE } from '../public/js/core/engine.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -17,14 +18,9 @@ const TYPES = {
   '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8'
 };
 const ROUTES = { '/': 'index.html', '/app': 'app.html' };
-const SECURITY = {
-  'X-Content-Type-Options': 'nosniff',
-  'Referrer-Policy': 'same-origin',
-  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'"
-};
-
+// Las cabeceras de seguridad se ponen una vez, al llegar la petición (ver guard.js).
 function send(res, status, body, headers = {}) {
-  res.writeHead(status, { ...SECURITY, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers });
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers });
   res.end(typeof body === 'string' ? body : JSON.stringify(body));
 }
 
@@ -58,15 +54,24 @@ function asEngineError(fn) {
 
 // Respuesta en flujo (Server-Sent Events) para informar el avance de la IA
 function openStream(res) {
-  res.writeHead(200, { ...SECURITY, 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
+  res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
   return evt => { if (!res.writableEnded) res.write(`data: ${JSON.stringify(evt)}\n\n`); };
 }
 
-export function createApp({ dataFile = path.resolve(here, '../data/simulations.json') } = {}) {
+export function createApp({ dataFile = path.resolve(here, '../data/simulations.json'), publicUrl = '', password = '', trustProxy = false, limit = { max: 30, windowMs: 10 * 60_000 } } = {}) {
   const store = createStore(dataFile);
+  const headers = Object.entries(securityHeaders(publicUrl));
+  // Crear y explorar gastan la clave de IA. Los intentos de contraseña se cuentan aparte.
+  const tooMany = createLimiter(limit);
+  const tooManyKeys = createLimiter({ max: 20, windowMs: 10 * 60_000 });
 
   async function api(req, res, url) {
     const parts = url.pathname.split('/').filter(Boolean); // ['api', ...]
+
+    if (req.method === 'POST') {
+      const wait = tooMany(visitor(req, trustProxy));
+      if (wait) return send(res, 429, { error: 'Demasiadas simulaciones seguidas. Espera unos minutos.' }, { 'Retry-After': wait });
+    }
 
     if (req.method === 'GET' && parts[1] === 'status') return send(res, 200, aiStatus());
 
@@ -144,21 +149,32 @@ export function createApp({ dataFile = path.resolve(here, '../data/simulations.j
   }
 
   async function serveStatic(req, res, url) {
-    let rel = ROUTES[url.pathname] || decodeURIComponent(url.pathname).replace(/^\/+/, '');
+    let rel;
+    try { rel = ROUTES[url.pathname] || decodeURIComponent(url.pathname).replace(/^\/+/, ''); } catch { return send(res, 400, { error: 'Dirección no válida.' }); }
     const file = path.resolve(PUBLIC, rel);
     if (!file.startsWith(PUBLIC + path.sep)) return send(res, 403, { error: 'Prohibido.' });
     try {
       const data = await fs.readFile(file);
-      res.writeHead(200, { ...SECURITY, 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+      res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
       res.end(data);
     } catch {
       const page = await fs.readFile(path.join(PUBLIC, '404.html')).catch(() => 'No encontrado');
-      res.writeHead(404, { ...SECURITY, 'Content-Type': 'text/html; charset=utf-8' });
+      res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
       res.end(page);
     }
   }
 
   return http.createServer(async (req, res) => {
+    for (const [name, value] of headers) res.setHeader(name, value);
+    // Una dirección imposible (por ejemplo «//») no debe pasar de aquí: antes apagaba el servidor.
+    if (!URL.canParse(req.url, 'http://localhost')) return send(res, 400, { error: 'Dirección no válida.' });
+    if (!knownHost(req, publicUrl)) return send(res, 403, { error: 'Este servidor no atiende ese nombre.' });
+    if (!authorized(req, password)) {
+      const wait = req.headers.authorization ? tooManyKeys(visitor(req, trustProxy)) : 0;
+      if (wait) return send(res, 429, { error: 'Demasiados intentos. Espera unos minutos.' }, { 'Retry-After': wait });
+      return send(res, 401, { error: 'Hace falta la contraseña.' }, { 'WWW-Authenticate': 'Basic realm="Aftermath", charset="UTF-8"' });
+    }
+    if (!sameSite(req)) return send(res, 403, { error: 'La solicitud viene de otra página.' });
     const url = new URL(req.url, 'http://localhost');
     try {
       if (url.pathname.startsWith('/api/')) await api(req, res, url);
@@ -176,7 +192,14 @@ export function createApp({ dataFile = path.resolve(here, '../data/simulations.j
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const port = Number(process.env.PORT) || 5180;
   const host = process.env.HOST || 'localhost';
-  createApp().listen(port, host, () => {
+  const publicUrl = process.env.PUBLIC_URL || '';
+  const password = process.env.AFTERMATH_PASSWORD || '';
+  // No hay cuentas: cualquiera que entre ve y borra todo, y gasta la clave de IA.
+  if ((publicUrl || !isLocalHost(host)) && (!publicUrl || !password)) {
+    console.error('Para abrir Aftermath fuera de este equipo define PUBLIC_URL (la dirección del sitio) y AFTERMATH_PASSWORD en .env.');
+    process.exit(1);
+  }
+  createApp({ publicUrl, password, trustProxy: process.env.TRUST_PROXY === '1' }).listen(port, host, () => {
     const s = aiStatus();
     console.log(`Aftermath en http://${host}:${port}`);
     console.log(s.ai ? `Motor de IA activo (${s.model})` : 'Motor de IA inactivo: se usarán los modelos estructurales locales. Agrega ANTHROPIC_API_KEY en .env para activarlo.');

@@ -4,6 +4,7 @@
   "description": "Simulador de consecuencias de decisiones: muestra cómo una decisión cambia los futuros que todavía puedes alcanzar.",
   "type": "module",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "engines": {
     "node": ">=22"
   },
