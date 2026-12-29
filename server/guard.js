@@ -37,15 +37,15 @@ export function sameSite(req) {
   try { return new URL(origin).host === req.headers.host; } catch { return false; }
 }
 
-const digest = value => crypto.createHash('sha256').update(value).digest();
-
 /** Autenticación básica. Sin contraseña configurada no se pide nada: es el uso normal, en este equipo. */
 export function authorized(req, password) {
   if (!password) return true;
   const [scheme, value = ''] = (req.headers.authorization || '').split(' ');
   if (scheme.toLowerCase() !== 'basic') return false;
-  const given = Buffer.from(value, 'base64').toString('utf8');
-  return crypto.timingSafeEqual(digest(given.slice(given.indexOf(':') + 1)), digest(password));
+  const text = Buffer.from(value, 'base64').toString('utf8');
+  const given = Buffer.from(text.slice(text.indexOf(':') + 1));
+  const expected = Buffer.from(password);
+  return given.length === expected.length && crypto.timingSafeEqual(given, expected);
 }
 
 /** Detrás de un proxy propio, la última dirección es la que él anotó; las anteriores las escribe el visitante. */
